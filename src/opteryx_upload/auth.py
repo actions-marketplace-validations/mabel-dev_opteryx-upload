@@ -171,6 +171,11 @@ class GitHubOIDCAuthenticator(_CachedAssertion):
         auth_url: Base URL of the authenticate service.
         request_url: Override for `ACTIONS_ID_TOKEN_REQUEST_URL`.
         request_token: Override for `ACTIONS_ID_TOKEN_REQUEST_TOKEN`.
+        client_id: The Opteryx client this workflow expects to act as. Optional,
+            but worth sending: only that client's bindings are considered, so a
+            binding someone else registered for this repository or its org
+            cannot take the token, and the exchange is not refused as
+            ambiguous when bindings on several clients match.
     """
 
     def __init__(
@@ -182,11 +187,13 @@ class GitHubOIDCAuthenticator(_CachedAssertion):
         session: Optional[requests.Session] = None,
         request_url: Optional[str] = None,
         request_token: Optional[str] = None,
+        client_id: Optional[str] = None,
     ):
         super().__init__(auth_url=auth_url, timeout=timeout, session=session)
         self._audience = audience
         self._request_url = request_url
         self._request_token = request_token
+        self._client_id = client_id
 
     @staticmethod
     def is_available() -> bool:
@@ -252,11 +259,14 @@ class GitHubOIDCAuthenticator(_CachedAssertion):
         return value
 
     def _token_request(self) -> dict:
-        return {
+        request = {
             "grant_type": TOKEN_EXCHANGE_GRANT_TYPE,
             "subject_token": self._fetch_subject_token(),
             "subject_token_type": JWT_TOKEN_TYPE,
         }
+        if self._client_id:
+            request["client_id"] = self._client_id
+        return request
 
 
 class GoogleWorkloadAuthenticator(_CachedAssertion):
@@ -283,6 +293,8 @@ class GoogleWorkloadAuthenticator(_CachedAssertion):
             authenticate service accepts; the default is its own URL.
         auth_url: Base URL of the authenticate service.
         metadata_url: Override for the metadata server identity endpoint.
+        client_id: The Opteryx client this service account expects to act as;
+            see `GitHubOIDCAuthenticator`.
     """
 
     def __init__(
@@ -293,10 +305,12 @@ class GoogleWorkloadAuthenticator(_CachedAssertion):
         timeout: float = 10.0,
         session: Optional[requests.Session] = None,
         metadata_url: str = GCP_METADATA_IDENTITY_URL,
+        client_id: Optional[str] = None,
     ):
         super().__init__(auth_url=auth_url, timeout=timeout, session=session)
         self._audience = audience
         self._metadata_url = metadata_url
+        self._client_id = client_id
 
     def is_available(self, probe_timeout: float = 1.0) -> bool:
         """Whether this process can reach the metadata server.
@@ -351,8 +365,11 @@ class GoogleWorkloadAuthenticator(_CachedAssertion):
         return token
 
     def _token_request(self) -> dict:
-        return {
+        request = {
             "grant_type": TOKEN_EXCHANGE_GRANT_TYPE,
             "subject_token": self._fetch_subject_token(),
             "subject_token_type": JWT_TOKEN_TYPE,
         }
+        if self._client_id:
+            request["client_id"] = self._client_id
+        return request
