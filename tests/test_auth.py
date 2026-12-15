@@ -127,6 +127,22 @@ def test_oidc_exchange_returns_access_token():
 
 
 @responses.activate
+def test_oidc_sends_the_client_it_expects_when_given_one():
+    responses.add(responses.GET, ACTIONS_MOCK_URL, json={"value": "github-oidc-jwt"}, status=200)
+    responses.add(responses.POST, f"{AUTH_URL}/token", json={"access_token": "jwt-1"}, status=200)
+
+    _oidc_authenticator(client_id="scanner")()
+    _oidc_authenticator()()
+
+    named, unnamed = (
+        call.request.body if isinstance(call.request.body, str) else call.request.body.decode()
+        for call in (responses.calls[1], responses.calls[3])
+    )
+    assert "client_id=scanner" in named
+    assert "client_id" not in unnamed
+
+
+@responses.activate
 def test_oidc_requests_the_audience_it_was_given():
     responses.add(responses.GET, ACTIONS_MOCK_URL, json={"value": "github-oidc-jwt"}, status=200)
     responses.add(responses.POST, f"{AUTH_URL}/token", json={"access_token": "jwt-1"}, status=200)

@@ -635,6 +635,18 @@ class TestAuthenticatingAsTheWorkflow:
         monkeypatch.setenv(config.ENV_CLIENT_SECRET, "secret")
         assert isinstance(config.build_client(oidc=True)._token, GitHubOIDCAuthenticator)
 
+    def test_asking_for_it_by_name_sends_the_client_id(self, in_actions, monkeypatch):
+        monkeypatch.setenv(config.ENV_CLIENT_ID, "scanner")
+        assert config.build_client(oidc=True)._token._client_id == "scanner"
+
+    def test_a_client_id_with_no_secret_names_the_client_for_oidc(self, in_actions, monkeypatch):
+        from opteryx_upload.auth import GitHubOIDCAuthenticator
+
+        monkeypatch.setenv(config.ENV_CLIENT_ID, "scanner")
+        credential = config.build_client()._token
+        assert isinstance(credential, GitHubOIDCAuthenticator)
+        assert credential._client_id == "scanner"
+
     def test_asking_for_it_where_it_cannot_work_names_the_permission(self, not_in_actions):
         with pytest.raises(config.ConfigError) as raised:
             config.build_client(oidc=True)
