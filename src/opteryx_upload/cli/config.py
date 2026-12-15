@@ -111,7 +111,9 @@ def build_client(
     for a signed token saying which workflow it is. That is used automatically
     when nothing else was configured, and `oidc=True` demands it - a workflow
     that meant to authenticate as itself and silently fell back to an ambient
-    variable would be a surprise worth an error.
+    variable would be a surprise worth an error. A client id given with no
+    secret is sent with the OIDC exchange, to name the client the workflow
+    expects to act as.
     """
     explicit_token = token
     token = token or os.environ.get(ENV_TOKEN)
@@ -127,7 +129,9 @@ def build_client(
                 "ACTIONS_ID_TOKEN_REQUEST_URL and ACTIONS_ID_TOKEN_REQUEST_TOKEN are "
                 "not set. Add `permissions: id-token: write` to the job."
             )
-        credential: TokenLike = GitHubOIDCAuthenticator(audience=audience, auth_url=auth_url)
+        credential: TokenLike = GitHubOIDCAuthenticator(
+            audience=audience, auth_url=auth_url, client_id=client_id
+        )
     elif client_id and client_secret and not explicit_token:
         credential = PATAuthenticator(
             client_id=client_id,
@@ -136,6 +140,12 @@ def build_client(
         )
     elif token:
         credential = token
+    elif client_id and not client_secret and GitHubOIDCAuthenticator.is_available():
+        # A client id with no secret, in a job that can prove who it is: the
+        # workflow authenticates over OIDC and names the client it expects.
+        credential = GitHubOIDCAuthenticator(
+            audience=audience, auth_url=auth_url, client_id=client_id
+        )
     elif client_id or client_secret:
         missing = ENV_CLIENT_SECRET if client_id else ENV_CLIENT_ID
         raise ConfigError(f"an access token needs a username too; {missing} is not set")

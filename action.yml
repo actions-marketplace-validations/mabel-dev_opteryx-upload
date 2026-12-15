@@ -97,7 +97,10 @@ inputs:
     required: false
     default: auto
   client-id:
-    description: "Access token username. Only needed if you are not using OIDC."
+    description: >-
+      Access token username. With OIDC it is optional and names the Opteryx
+      client this workflow expects to act as; set it when more than one client
+      has a binding that matches this repository.
     required: false
     default: ""
   client-secret:
